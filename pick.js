@@ -1,4 +1,4 @@
-/* ZAP PICK — 사다리타기 · 룰렛. 모든 동작은 브라우저 안에서만 이뤄집니다. */
+/* ZAP PICK — 사다리 타기 · 룰렛. 모든 동작은 브라우저 안에서만 이뤄집니다. */
 (function () {
     'use strict';
     const $ = id => document.getElementById(id);
@@ -19,7 +19,7 @@
     const shareUrl = q => location.origin + location.pathname + '#' + q;
 
     /* =========================================================
-       사다리타기
+       사다리 타기
        ========================================================= */
     function ladderTool() {
         const MIN = 2, MAX = 12;
@@ -203,7 +203,7 @@
         $('copyres').onclick = () => {
             const done = traces.filter(t => t.done).sort((a, b) => a.c - b.c);
             if (!done.length) { toast('먼저 결과를 확인해 주세요'); return; }
-            copyText('[ZAP PICK 사다리타기 결과]\n' + done.map(t => nameOf(t.c) + ' → ' + resOf(t.end)).join('\n') + '\n' + location.origin + '/');
+            copyText('[ZAP PICK 사다리 타기 결과]\n' + done.map(t => nameOf(t.c) + ' → ' + resOf(t.end)).join('\n') + '\n' + location.origin + '/');
         };
         new ResizeObserver(() => { sizeCanvas(); draw(); }).observe(cv);
 
