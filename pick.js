@@ -8,7 +8,8 @@
     const ri = n => Math.floor(rnd() * n);
     function toast(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const COLORS = ['#10b981', '#06b6d4', '#6366f1', '#f59e0b', '#ef4444', '#ec4899', '#84cc16', '#8b5cf6', '#14b8a6', '#f97316', '#3b82f6', '#eab308'];
+    const PAL = getComputedStyle(document.documentElement).getPropertyValue('--pal').split(',').map(x => x.trim()).filter(Boolean);
+    const COLORS = PAL.length >= 8 ? PAL : ['#10b981', '#06b6d4', '#6366f1', '#f59e0b', '#ef4444', '#ec4899', '#84cc16', '#8b5cf6', '#14b8a6', '#f97316', '#3b82f6', '#eab308'];
     function copyText(txt, msg) {
         const done = () => toast(msg || '복사했어요');
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
