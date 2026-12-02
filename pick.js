@@ -121,6 +121,10 @@
                 ctx.fillStyle = css('--veil') || 'rgba(15,23,42,.55)';
                 const y0 = g.y(0) - 10, y1 = g.y(R - 1) + 10;
                 ctx.fillRect(0, y0, g.W, y1 - y0);
+                const cy = (y0 + y1) / 2, big = Math.max(20, Math.min(34, g.W / 12));
+                ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = '900 ' + big + 'px "Noto Sans KR", sans-serif'; ctx.fillText(tx('스포 방지', 'NO SPOILERS'), g.W / 2, cy - big * 0.35);
+                ctx.font = '700 ' + Math.round(big * 0.45) + 'px "Noto Sans KR", sans-serif'; ctx.fillStyle = '#555'; ctx.fillText(tx('시작을 누르면 열려요', 'Opens when you start'), g.W / 2, cy + big * 0.65);
             }
             ctx.lineWidth = 6;
             for (const t of traces) {
