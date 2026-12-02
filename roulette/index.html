@@ -244,7 +244,7 @@
         .tools.t2 { grid-template-columns:repeat(2,1fr); }
         .logo-tag { font-family:'Inter',system-ui,sans-serif; font-weight:600; }
         .pickwrap { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:22px; align-items:start; }
-        .pickwrap.rl { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+        .pickwrap.rlw { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
         .presets { display:flex; flex-wrap:wrap; gap:6px; }
         .presets button { padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--well); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer; }
         .presets button.on { background:var(--em-strong); color:#020617; border-color:var(--em-strong); }
@@ -296,7 +296,7 @@
         .hist li { display:flex; align-items:center; gap:6px; padding:6px 10px 6px 6px; border-radius:999px; background:var(--well); border:1px solid var(--border); font-size:13px; color:var(--head); }
         .hist li span { min-width:20px; height:20px; padding:0 4px; border-radius:99px; background:var(--card); display:grid; place-items:center; font:700 11px 'JetBrains Mono',monospace; color:var(--muted); }
         .hist li:first-child { border-color:var(--em-strong); }
-        @media (max-width:860px) { .pickwrap, .pickwrap.rl { grid-template-columns:1fr; } .pickwrap .board { order:-1; } }
+        @media (max-width:860px) { .pickwrap, .pickwrap.rlw { grid-template-columns:1fr; } .pickwrap .board { order:-1; } }
         @media (max-width:640px) { #cv { height:290px; } .lnm, .rv { font-size:12px; padding:7px 1px; border-radius:8px; } .tools.t2 .tl i { display:inline; } }
         @media (max-width:380px) { .incols { gap:8px; } .li { grid-template-columns:20px minmax(0,1fr); gap:4px; } .li span { width:20px; height:20px; font-size:10.5px; } .li input[type=text] { padding:8px 7px; font-size:13px; } .lnm, .rv { font-size:11px; } }
     </style>
@@ -323,7 +323,7 @@
 
         <section class="card toolcard" aria-label="ZAP PICK">
             <nav class="tools t2"><a class="tl" href=".././"><i class="fa-solid fa-stairs"></i>사다리 타기</a><a class="tl on" href="../roulette/"><i class="fa-solid fa-circle-notch"></i>룰렛 돌리기</a></nav>
-            <div class="pickwrap rl">
+            <div class="pickwrap rlw">
                 <div class="wheelbox">
                     <div id="wheel-wrap"><canvas id="wheel" aria-label="룰렛"></canvas><button type="button" id="spin">돌리기</button></div>
                     <div class="wres" id="result"><span>가운데 "돌리기"를 눌러 보세요</span></div>
