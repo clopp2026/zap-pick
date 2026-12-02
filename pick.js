@@ -21,6 +21,10 @@
     /* =========================================================
        사다리 타기
        ========================================================= */
+
+    /* =========================================================
+       사다리 타기 (간단 모드: 인원 → 시작)
+       ========================================================= */
     function ladderTool() {
         const MIN = 2, MAX = 12;
         const PRESETS = {
@@ -31,30 +35,20 @@
             team: n => Array.from({ length: n }, (_, i) => i % 2 ? 'B팀' : 'A팀'),
         };
         let n = 4, preset = 'pen', names = [], results = [], rungs = [], R = 0;
-        let traces = [];          // {c, pts, len, d, color, done}
-        let showAll = false, raf = 0;
+        let traces = [], started = false, raf = 0;
         const cv = $('cv'), ctx = cv.getContext('2d');
-
-        const h = readHash();
-        if (h.n) { names = h.n.split('|').slice(0, MAX); n = Math.max(MIN, names.length); }
-        if (h.r) { results = h.r.split('|').slice(0, n); preset = ''; }
 
         function fitArrays() {
             names = Array.from({ length: n }, (_, i) => names[i] || '');
-            if (preset) results = PRESETS[preset](n);
-            else results = Array.from({ length: n }, (_, i) => results[i] != null && results[i] !== '' ? results[i] : '통과');
+            if (preset) {
+                // 섞어서 배치해야 벌칙 위치가 항상 첫 칸이 아님
+                const r = PRESETS[preset](n);
+                if (preset !== 'order') for (let i = r.length - 1; i > 0; i--) { const j = ri(i + 1);[r[i], r[j]] = [r[j], r[i]]; }
+                results = r;
+            } else results = Array.from({ length: n }, (_, i) => results[i] != null && results[i] !== '' ? results[i] : '통과');
         }
         const nameOf = i => (names[i] || '').trim() || '참가자' + (i + 1);
         const resOf = i => (results[i] || '').trim() || '통과';
-
-        function renderInputs() {
-            $('cnt').textContent = n;
-            $('minus').disabled = n <= MIN; $('plus').disabled = n >= MAX;
-            $('names').innerHTML = names.map((v, i) => '<label class="li"><span style="background:' + COLORS[i % COLORS.length] + '">' + (i + 1) + '</span><input type="text" maxlength="12" data-k="n" data-i="' + i + '" value="' + esc(v) + '" placeholder="참가자' + (i + 1) + '" aria-label="참가자 ' + (i + 1) + ' 이름"></label>').join('');
-            $('results').innerHTML = results.map((v, i) => '<label class="li"><span class="rs">' + (i + 1) + '</span><input type="text" maxlength="12" data-k="r" data-i="' + i + '" value="' + esc(v) + '" placeholder="통과" aria-label="결과 ' + (i + 1) + '"></label>').join('');
-            document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', b.dataset.p === preset));
-        }
-
         function makeRungs() {
             R = Math.max(8, Math.min(14, n + 6));
             rungs = Array.from({ length: R }, () => Array(n - 1).fill(false));
@@ -117,9 +111,9 @@
             const g = geom();
             ctx.clearRect(0, 0, g.W, g.H);
             ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ctx.strokeStyle = css('--line') || '#334155'; ctx.lineWidth = 3;
+            ctx.strokeStyle = started ? '#c4c4c4' : '#111'; ctx.lineWidth = 3;
             for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(g.x(i), g.top); ctx.lineTo(g.x(i), g.bot); ctx.stroke(); }
-            if (showAll || !$('hide').checked) {
+            if (started) {
                 for (let r = 0; r < R; r++) for (let c = 0; c < n - 1; c++) if (rungs[r][c]) { ctx.beginPath(); ctx.moveTo(g.x(c), g.y(r)); ctx.lineTo(g.x(c + 1), g.y(r)); ctx.stroke(); }
             } else {
                 // 가린 상태: 가운데를 반투명 띠로 덮어서 '숨김' 느낌을 줌
@@ -127,7 +121,7 @@
                 const y0 = g.y(0) - 10, y1 = g.y(R - 1) + 10;
                 ctx.fillRect(0, y0, g.W, y1 - y0);
             }
-            ctx.lineWidth = 5;
+            ctx.lineWidth = 6;
             for (const t of traces) {
                 ctx.strokeStyle = t.color;
                 const head = drawPartial(t.pts, t.d); ctx.stroke();
@@ -148,72 +142,59 @@
             raf = active ? requestAnimationFrame(loop) : 0;
         }
         function kick() { if (!raf) raf = requestAnimationFrame(loop); }
-
         function renderRows() {
-            const tr = new Map(traces.map(t => [t.c, t]));
-            const ends = new Map(traces.filter(t => t.done).map(t => [t.end, t]));
             $('top').style.gridTemplateColumns = $('bot').style.gridTemplateColumns = 'repeat(' + n + ',minmax(0,1fr))';
-            $('top').innerHTML = names.map((_, i) => { const t = tr.get(i); return '<button type="button" data-c="' + i + '" class="lnm' + (t ? ' used' : '') + '" style="--c:' + COLORS[i % COLORS.length] + '" title="' + esc(nameOf(i)) + '">' + esc(nameOf(i)) + '</button>'; }).join('');
-            $('bot').innerHTML = results.map((_, i) => { const t = ends.get(i); return t ? '<div class="rv on" style="--c:' + t.color + '" title="' + esc(resOf(i)) + '">' + esc(resOf(i)) + '</div>' : '<div class="rv" title="' + (showAll ? esc(resOf(i)) : '?') + '">' + (showAll ? esc(resOf(i)) : '?') + '</div>'; }).join('');
+            const tr = new Map(traces.map(t => [t.c, t])), ends = new Map(traces.filter(t => t.done).map(t => [t.end, t]));
+            if (!started) {
+                $('top').innerHTML = names.map((v, i) => '<input class="lin" type="text" maxlength="10" data-k="n" data-i="' + i + '" value="' + esc(v) + '" placeholder="참가자' + (i + 1) + '" aria-label="참가자 ' + (i + 1) + ' 이름">').join('');
+                $('bot').innerHTML = results.map((v, i) => '<input class="lin res" type="text" maxlength="10" data-k="r" data-i="' + i + '" value="' + esc(v) + '" placeholder="통과" aria-label="결과 ' + (i + 1) + '">').join('');
+            } else {
+                $('top').innerHTML = names.map((_, i) => '<div class="lnm' + (tr.has(i) ? ' used' : '') + '" style="--c:' + COLORS[i % COLORS.length] + '" title="' + esc(nameOf(i)) + '">' + esc(nameOf(i)) + '</div>').join('');
+                $('bot').innerHTML = results.map((_, i) => { const t = ends.get(i); return '<div class="rv' + (t ? ' on' : '') + '"' + (t ? ' style="--c:' + t.color + '"' : '') + ' title="' + esc(resOf(i)) + '">' + esc(resOf(i)) + '</div>'; }).join('');
+            }
             const done = traces.filter(t => t.done).sort((a, b) => a.c - b.c);
-            $('res-list').innerHTML = done.length ? done.map(t => '<div class="rl" style="--c:' + t.color + '"><b>' + esc(nameOf(t.c)) + '</b><i class="fa-solid fa-arrow-right"></i><span>' + esc(resOf(t.end)) + '</span></div>').join('') : '<p class="note">위 이름을 누르면 한 명씩, "모두 보기"를 누르면 한꺼번에 결과를 확인해요.</p>';
+            const cnt = {}; results.forEach((_, i) => { cnt[resOf(i)] = (cnt[resOf(i)] || 0) + 1; });
+            $('res-list').innerHTML = done.length === n ? done.map(t => '<div class="rl' + (n > 2 && cnt[resOf(t.end)] === 1 && preset !== 'order' ? ' hit' : '') + '" style="--c:' + t.color + '"><b>' + esc(nameOf(t.c)) + '</b><i class="fa-solid fa-arrow-right"></i><span>' + esc(resOf(t.end)) + '</span></div>').join('') : '';
         }
-
-        function reveal(t) {
-            renderRows();
-            const r = resOf(t.end);
-            toast(nameOf(t.c) + ' → ' + r);
-            if (traces.every(x => x.done) && traces.length === n) { showAll = true; draw(); renderRows(); }
+        function reveal() {
+            if (traces.length === n && traces.every(x => x.done)) {
+                renderRows();
+                $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-rotate-right"></i> 다시 하기';
+            } else renderRows();
         }
-
-        function startTrace(c, speed) {
-            if (traces.some(t => t.c === c)) return;
-            const p = pathOf(c);
-            traces.push({ c, pts: p.pts, len: p.len, end: p.end, d: 0, color: COLORS[c % COLORS.length], speed: speed || 0.45, done: false });
-            renderRows(); kick();
+        function start() {
+            if (started) { reset(true); return; }
+            started = true; $('go').disabled = true;
+            for (let c = 0; c < n; c++) { const p = pathOf(c); traces.push({ c, pts: p.pts, len: p.len, end: p.end, d: 0, color: COLORS[c % COLORS.length], speed: 0.5, done: false }); }
+            renderRows(); draw(); if (!raf) raf = requestAnimationFrame(loop);
         }
-
         function reset(newLadder) {
             if (newLadder) makeRungs();
-            traces = []; showAll = false;
-            cancelAnimationFrame(raf); raf = 0;
+            traces = []; started = false; cancelAnimationFrame(raf); raf = 0;
+            $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-play"></i> 사다리 타기 시작';
             renderRows(); draw();
         }
-        function rebuild() { fitArrays(); renderInputs(); reset(true); }
+        function rebuild() { fitArrays(); $('cnt').textContent = n; $('minus').disabled = n <= MIN; $('plus').disabled = n >= MAX; reset(true); }
 
         $('minus').onclick = () => { if (n > MIN) { n--; rebuild(); } };
         $('plus').onclick = () => { if (n < MAX) { n++; rebuild(); } };
-        document.querySelectorAll('.presets button').forEach(b => b.onclick = () => { preset = b.dataset.p; fitArrays(); renderInputs(); reset(false); });
+        document.querySelectorAll('.presets button').forEach(b => b.onclick = () => {
+            preset = b.dataset.p; document.querySelectorAll('.presets button').forEach(x => x.classList.toggle('on', x === b)); fitArrays(); reset(true);
+        });
         $('setup').addEventListener('input', e => {
-            const el = e.target; if (!el.dataset.k) return;
-            const i = +el.dataset.i;
+            const el = e.target; if (!el.dataset.k) return; const i = +el.dataset.i;
             if (el.dataset.k === 'n') names[i] = el.value;
             else { results[i] = el.value; if (preset) { preset = ''; document.querySelectorAll('.presets button').forEach(b => b.classList.remove('on')); } }
-            if (traces.length) reset(false); else renderRows();
         });
-        $('hide').onchange = () => draw();
-        $('top').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) startTrace(+b.dataset.c); };
-        cv.addEventListener('click', e => {
-            const r = cv.getBoundingClientRect(); const c = Math.floor((e.clientX - r.left) / r.width * n);
-            if (c >= 0 && c < n) startTrace(c);
-        });
-        $('all').onclick = () => { for (let c = 0; c < n; c++) startTrace(c, 0.6); };
-        $('shuffle').onclick = () => { reset(true); toast('사다리를 새로 섞었어요'); };
-        $('share').onclick = () => copyText(shareUrl('n=' + encodeURIComponent(names.map((_, i) => nameOf(i)).join('|')) + '&r=' + encodeURIComponent(results.map((_, i) => resOf(i)).join('|'))), '이 설정으로 여는 링크를 복사했어요');
-        $('copyres').onclick = () => {
-            const done = traces.filter(t => t.done).sort((a, b) => a.c - b.c);
-            if (!done.length) { toast('먼저 결과를 확인해 주세요'); return; }
-            copyText('[ZAP PICK 사다리 타기 결과]\n' + done.map(t => nameOf(t.c) + ' → ' + resOf(t.end)).join('\n') + '\n' + location.origin + '/');
-        };
+        $('go').onclick = start;
         new ResizeObserver(() => { sizeCanvas(); draw(); }).observe(cv);
-
         window.addEventListener('zaptheme', draw);
-        fitArrays(); renderInputs(); makeRungs(); sizeCanvas(); renderRows(); draw();
+        rebuild(); sizeCanvas(); draw();
         window.ZAP_LADDER = { get rungs() { return rungs; }, pathOf, get n() { return n; } };
     }
 
     /* =========================================================
-       룰렛
+       룰렛 (간단 모드)
        ========================================================= */
     function rouletteTool() {
         const PRESETS = {
@@ -222,73 +203,51 @@
             yn: ['예', '아니오'],
             num: ['1', '2', '3', '4', '5', '6'],
         };
-        const MAXI = 24;
-        const ta = $('items'), cv = $('wheel'), ctx = cv.getContext('2d');
-        let items = [], ang = 0, spinning = false, sound = true, audio = null, hist = [];
+        const MAXI = 24, cv = $('wheel'), ctx = cv.getContext('2d');
+        let items = PRESETS.pen.slice(), ang = 0, spinning = false, audio = null;
 
-        const h = readHash();
-        ta.value = h.i ? h.i.split('|').join('\n') : PRESETS.pen.join('\n');
-
-        function parse() {
-            items = ta.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, MAXI);
-            $('icount').textContent = items.length + '개' + (ta.value.split('\n').filter(s => s.trim()).length > MAXI ? ' (최대 ' + MAXI + '개까지만 써요)' : '');
+        function renderChips() {
+            $('chips').innerHTML = items.map((x, i) => '<span class="ic">' + esc(x) + '<button type="button" data-i="' + i + '" aria-label="' + esc(x) + ' 빼기">×</button></span>').join('');
             $('spin').disabled = items.length < 2 || spinning;
+            $('addi').disabled = items.length >= MAXI;
         }
-        function colorOf(i) {
-            let c = COLORS[i % 8];
-            if (i === items.length - 1 && i % 8 === 0 && i > 0) c = COLORS[9];
-            return c;
-        }
-        function size() {
-            const dpr = window.devicePixelRatio || 1, S = cv.clientWidth;
-            cv.width = cv.height = Math.round(S * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
+        function colorOf(i) { let c = COLORS[i % 8]; if (i === items.length - 1 && i % 8 === 0 && i > 0) c = COLORS[9]; return c; }
+        function size() { const dpr = window.devicePixelRatio || 1, S = cv.clientWidth; cv.width = cv.height = Math.round(S * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
         function draw() {
             const S = cv.clientWidth, R = S / 2 - 6, cx = S / 2, cy = S / 2;
             ctx.clearRect(0, 0, S, S);
-            if (items.length < 2) {
-                ctx.fillStyle = css('--well'); ctx.strokeStyle = css('--border'); ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                return;
-            }
-            const s = Math.PI * 2 / items.length;
-            const fs = Math.max(11, Math.min(18, R / 9 - items.length * 0.15));
+            if (items.length < 2) { ctx.fillStyle = '#e8e8e6'; ctx.strokeStyle = '#111'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return; }
+            const s = Math.PI * 2 / items.length, fs = Math.max(11, Math.min(18, R / 9 - items.length * 0.15));
             for (let i = 0; i < items.length; i++) {
                 const a0 = ang + i * s - Math.PI / 2;
                 ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a0 + s); ctx.closePath();
-                ctx.fillStyle = colorOf(i); ctx.fill();
-                ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-                ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + s / 2);
-                ctx.fillStyle = '#fff'; ctx.font = '700 ' + fs + 'px Inter, "Apple SD Gothic Neo", sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3;
+                ctx.fillStyle = colorOf(i); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+                const mid = a0 + s / 2, m = ((mid % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), flip = m > Math.PI / 2 && m < Math.PI * 1.5;
+                ctx.save(); ctx.translate(cx, cy); ctx.rotate(mid);
+                ctx.fillStyle = '#fff'; ctx.font = '800 ' + fs + 'px "Noto Sans KR", sans-serif'; ctx.textBaseline = 'middle';
                 const maxW = R - R * 0.3 - 14; let t = items[i];
                 if (ctx.measureText(t).width > maxW) { while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); t += '…'; }
-                ctx.fillText(t, R - 14, 0); ctx.restore();
+                if (flip) { ctx.rotate(Math.PI); ctx.textAlign = 'left'; ctx.fillText(t, -(R - 14), 0); } else { ctx.textAlign = 'right'; ctx.fillText(t, R - 14, 0); }
+                ctx.restore();
             }
-            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = css('--border'); ctx.lineWidth = 4; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = '#111'; ctx.lineWidth = 5; ctx.stroke();
         }
         const idxAt = a => { const s = Math.PI * 2 / items.length; const p = ((-a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); return Math.floor(p / s) % items.length; };
-
         function tick() {
-            if (!sound) return;
             try {
                 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
                 const o = audio.createOscillator(), g = audio.createGain();
-                o.type = 'triangle'; o.frequency.value = 1400; g.gain.setValueAtTime(0.08, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.04);
+                o.type = 'triangle'; o.frequency.value = 1400; g.gain.setValueAtTime(0.06, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.04);
                 o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.05);
             } catch (e) { }
         }
-
         function spin() {
-            parse(); if (items.length < 2 || spinning) return;
-            if (sound) { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume && audio.resume(); } catch (e) { } }
+            if (items.length < 2 || spinning) return;
+            try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume && audio.resume(); } catch (e) { }
             spinning = true; $('spin').disabled = true; $('wheel-wrap').classList.add('busy');
             $('result').className = 'wres'; $('result').innerHTML = '<span>두구두구두구…</span>';
             const k = ri(items.length), f = 0.15 + rnd() * 0.7, s = Math.PI * 2 / items.length, T = Math.PI * 2;
-            const target = -(k + f) * s;
-            const delta = ((target - ang) % T + T) % T;
-            const from = ang, to = ang + (5 + ri(3)) * T + delta, dur = 4200 + ri(1200);
-            const snap = items.slice();
+            const delta = ((-(k + f) * s - ang) % T + T) % T, from = ang, to = ang + (5 + ri(3)) * T + delta, dur = 4200 + ri(1200), snap = items.slice();
             let t0 = null, lastIdx = idxAt(ang);
             function step(ts) {
                 if (t0 == null) t0 = ts;
@@ -296,43 +255,30 @@
                 ang = from + (to - from) * e;
                 const ix = idxAt(ang); if (ix !== lastIdx) { lastIdx = ix; tick(); }
                 draw();
-                if (p < 1) requestAnimationFrame(step); else done(snap[k]);
+                if (p < 1) requestAnimationFrame(step); else done(snap[k], k);
             }
             requestAnimationFrame(step);
         }
-        function done(win) {
+        function done(win, k) {
             ang = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
             spinning = false; $('wheel-wrap').classList.remove('busy');
             $('result').className = 'wres on'; $('result').innerHTML = '<small>결과</small><b>' + esc(win) + '</b>';
             if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { }
-            hist.unshift(win); hist = hist.slice(0, 10);
-            $('hist').innerHTML = hist.map((x, i) => '<li><span>' + (hist.length - i) + '</span>' + esc(x) + '</li>').join('');
-            $('hist-box').hidden = false;
-            if ($('remove').checked) {
-                const lines = ta.value.split('\n'); const j = lines.findIndex(l => l.trim() === win);
-                if (j >= 0) { lines.splice(j, 1); ta.value = lines.join('\n'); }
-                parse(); draw();
-            } else parse();
+            if ($('remove').checked && items.length > 2) { items.splice(k, 1); draw(); }
+            renderChips();
         }
-
-        ta.addEventListener('input', () => { if (spinning) return; parse(); draw(); document.querySelectorAll('.presets button').forEach(b => b.classList.remove('on')); });
+        function setItems(a) { if (spinning) return; items = a.slice(0, MAXI); renderChips(); draw(); }
         document.querySelectorAll('.presets button').forEach(b => b.onclick = () => {
-            if (spinning) return; ta.value = PRESETS[b.dataset.p].join('\n'); parse(); draw();
+            if (spinning) return; setItems(PRESETS[b.dataset.p]);
             document.querySelectorAll('.presets button').forEach(x => x.classList.toggle('on', x === b));
+            $('result').className = 'wres'; $('result').innerHTML = '<span>가운데 "돌리기"를 눌러 보세요</span>';
         });
+        $('chips').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b || spinning) return; items.splice(+b.dataset.i, 1); setItems(items); document.querySelectorAll('.presets button').forEach(x => x.classList.remove('on')); };
+        $('addf').onsubmit = e => { e.preventDefault(); const v = $('addi').value.trim(); if (!v || items.length >= MAXI || spinning) return; items.push(v); $('addi').value = ''; setItems(items); document.querySelectorAll('.presets button').forEach(x => x.classList.remove('on')); };
         $('spin').onclick = spin;
-        $('shuf').onclick = () => {
-            if (spinning) return; const a = ta.value.split('\n').map(s => s.trim()).filter(Boolean);
-            for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1);[a[i], a[j]] = [a[j], a[i]]; }
-            ta.value = a.join('\n'); parse(); draw();
-        };
-        $('snd').onclick = () => { sound = !sound; $('snd').innerHTML = sound ? '<i class="fa-solid fa-volume-high"></i> 소리 켜짐' : '<i class="fa-solid fa-volume-xmark"></i> 소리 꺼짐'; };
-        $('share').onclick = () => { parse(); copyText(shareUrl('i=' + encodeURIComponent(items.join('|'))), '이 룰렛으로 여는 링크를 복사했어요'); };
-        $('hist-clear').onclick = () => { hist = []; $('hist').innerHTML = ''; $('hist-box').hidden = true; };
         new ResizeObserver(() => { size(); draw(); }).observe(cv);
-        if (h.i) document.querySelectorAll('.presets button').forEach(b => b.classList.remove('on'));
         window.addEventListener('zaptheme', draw);
-        parse(); size(); draw();
+        renderChips(); size(); draw();
         window.ZAP_ROULETTE = { idxAt, get items() { return items; }, get ang() { return ang; } };
     }
 
