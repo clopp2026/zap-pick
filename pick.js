@@ -16,6 +16,8 @@
         function fallback() { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사하지 못했어요'); } ta.remove(); }
     }
     function readHash() { const o = {}; location.hash.slice(1).split('&').forEach(kv => { const i = kv.indexOf('='); if (i > 0) { try { o[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) { } } }); return o; }
+    const EN = document.documentElement.lang === 'en';
+    const tx = (ko, en) => EN ? en : ko;
     const shareUrl = q => location.origin + location.pathname + '#' + q;
 
     /* =========================================================
@@ -28,11 +30,10 @@
     function ladderTool() {
         const MIN = 2, MAX = 12;
         const PRESETS = {
-            pen: n => Array.from({ length: n }, (_, i) => i === 0 ? '벌칙' : '통과'),
-            win: n => Array.from({ length: n }, (_, i) => i === 0 ? '당첨' : '꽝'),
-            coffee: n => Array.from({ length: n }, (_, i) => i === 0 ? '커피 쏘기' : '얻어 마시기'),
-            order: n => Array.from({ length: n }, (_, i) => (i + 1) + '번째'),
-            team: n => Array.from({ length: n }, (_, i) => i % 2 ? 'B팀' : 'A팀'),
+            pen: n => Array.from({ length: n }, (_, i) => i === 0 ? tx('벌칙', 'Loser') : tx('통과', 'Safe')),
+            win: n => Array.from({ length: n }, (_, i) => i === 0 ? tx('당첨', 'Winner') : tx('꽝', 'Nope')),
+            coffee: n => Array.from({ length: n }, (_, i) => i === 0 ? tx('커피 쏘기', 'Buys coffee') : tx('얻어 마시기', 'Free coffee')),
+            order: n => Array.from({ length: n }, (_, i) => EN ? ['1st', '2nd', '3rd'][i] || (i + 1) + 'th' : (i + 1) + '번째'),
         };
         let n = 4, preset = 'pen', names = [], results = [], rungs = [], R = 0;
         let traces = [], started = false, raf = 0;
@@ -45,10 +46,10 @@
                 const r = PRESETS[preset](n);
                 if (preset !== 'order') for (let i = r.length - 1; i > 0; i--) { const j = ri(i + 1);[r[i], r[j]] = [r[j], r[i]]; }
                 results = r;
-            } else results = Array.from({ length: n }, (_, i) => results[i] != null && results[i] !== '' ? results[i] : '통과');
+            } else results = Array.from({ length: n }, (_, i) => results[i] != null && results[i] !== '' ? results[i] : tx('통과', 'Safe'));
         }
-        const nameOf = i => (names[i] || '').trim() || '참가자' + (i + 1);
-        const resOf = i => (results[i] || '').trim() || '통과';
+        const nameOf = i => (names[i] || '').trim() || tx('참가자', 'Player ') + (i + 1);
+        const resOf = i => (results[i] || '').trim() || tx('통과', 'Safe');
         function makeRungs() {
             R = Math.max(8, Math.min(14, n + 6));
             rungs = Array.from({ length: R }, () => Array(n - 1).fill(false));
@@ -146,8 +147,8 @@
             $('top').style.gridTemplateColumns = $('bot').style.gridTemplateColumns = 'repeat(' + n + ',minmax(0,1fr))';
             const tr = new Map(traces.map(t => [t.c, t])), ends = new Map(traces.filter(t => t.done).map(t => [t.end, t]));
             if (!started) {
-                $('top').innerHTML = names.map((v, i) => '<input class="lin" type="text" maxlength="10" data-k="n" data-i="' + i + '" value="' + esc(v) + '" placeholder="참가자' + (i + 1) + '" aria-label="참가자 ' + (i + 1) + ' 이름">').join('');
-                $('bot').innerHTML = results.map((v, i) => '<input class="lin res" type="text" maxlength="10" data-k="r" data-i="' + i + '" value="' + esc(v) + '" placeholder="통과" aria-label="결과 ' + (i + 1) + '">').join('');
+                $('top').innerHTML = names.map((v, i) => '<input class="lin" type="text" maxlength="10" data-k="n" data-i="' + i + '" value="' + esc(v) + '" placeholder="' + tx('참가자', 'Player ') + (i + 1) + '" aria-label="' + tx('참가자 ', 'Player ') + (i + 1) + '">').join('');
+                $('bot').innerHTML = results.map((v, i) => '<input class="lin res" type="text" maxlength="10" data-k="r" data-i="' + i + '" value="' + esc(v) + '" placeholder="' + tx('통과', 'Safe') + '" aria-label="' + tx('결과 ', 'Result ') + (i + 1) + '">').join('');
             } else {
                 $('top').innerHTML = names.map((_, i) => '<div class="lnm' + (tr.has(i) ? ' used' : '') + '" style="--c:' + COLORS[i % COLORS.length] + '" title="' + esc(nameOf(i)) + '">' + esc(nameOf(i)) + '</div>').join('');
                 $('bot').innerHTML = results.map((_, i) => { const t = ends.get(i); return '<div class="rv' + (t ? ' on' : '') + '"' + (t ? ' style="--c:' + t.color + '"' : '') + ' title="' + esc(resOf(i)) + '">' + esc(resOf(i)) + '</div>'; }).join('');
@@ -159,7 +160,7 @@
         function reveal() {
             if (traces.length === n && traces.every(x => x.done)) {
                 renderRows();
-                $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-rotate-right"></i> 다시 하기';
+                $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-rotate-right"></i> ' + tx('다시 하기', 'Play again');
             } else renderRows();
         }
         function start() {
@@ -171,7 +172,7 @@
         function reset(newLadder) {
             if (newLadder) makeRungs();
             traces = []; started = false; cancelAnimationFrame(raf); raf = 0;
-            $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-play"></i> 사다리 타기 시작';
+            $('go').disabled = false; $('go').innerHTML = '<i class="fa-solid fa-play"></i> ' + tx('사다리 타기 시작', 'Start the ladder');
             renderRows(); draw();
         }
         function rebuild() { fitArrays(); $('cnt').textContent = n; $('minus').disabled = n <= MIN; $('plus').disabled = n >= MAX; reset(true); }
@@ -198,16 +199,16 @@
        ========================================================= */
     function rouletteTool() {
         const PRESETS = {
-            pen: ['커피 쏘기', '통과', '노래 한 곡', '설거지', '통과', '애교 3종 세트', '딱밤 한 대', '꽝'],
-            lunch: ['김치찌개', '짜장면', '돈까스', '국밥', '초밥', '햄버거', '마라탕', '쌀국수'],
-            yn: ['예', '아니오'],
+            pen: EN ? ['Buy coffee', 'Safe', 'Sing a song', 'Do the dishes', 'Safe', 'Do a dance', 'Push-ups x10', 'Nope'] : ['커피 쏘기', '통과', '노래 한 곡', '설거지', '통과', '애교 3종 세트', '딱밤 한 대', '꽝'],
+            lunch: EN ? ['Pizza', 'Burger', 'Sushi', 'Tacos', 'Ramen', 'Salad', 'Pho', 'Fried chicken'] : ['김치찌개', '짜장면', '돈까스', '국밥', '초밥', '햄버거', '마라탕', '쌀국수'],
+            yn: EN ? ['Yes', 'No'] : ['예', '아니오'],
             num: ['1', '2', '3', '4', '5', '6'],
         };
         const MAXI = 24, cv = $('wheel'), ctx = cv.getContext('2d');
         let items = PRESETS.pen.slice(), ang = 0, spinning = false, audio = null;
 
         function renderChips() {
-            $('chips').innerHTML = items.map((x, i) => '<span class="ic">' + esc(x) + '<button type="button" data-i="' + i + '" aria-label="' + esc(x) + ' 빼기">×</button></span>').join('');
+            $('chips').innerHTML = items.map((x, i) => '<span class="ic">' + esc(x) + '<button type="button" data-i="' + i + '" aria-label="' + tx(esc(x) + ' 빼기', 'Remove ' + esc(x)) + '">×</button></span>').join('');
             $('spin').disabled = items.length < 2 || spinning;
             $('addi').disabled = items.length >= MAXI;
         }
@@ -245,7 +246,7 @@
             if (items.length < 2 || spinning) return;
             try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume && audio.resume(); } catch (e) { }
             spinning = true; $('spin').disabled = true; $('wheel-wrap').classList.add('busy');
-            $('result').className = 'wres'; $('result').innerHTML = '<span>두구두구두구…</span>';
+            $('result').className = 'wres'; $('result').innerHTML = '<span>' + tx('두구두구두구…', 'Drumroll…') + '</span>';
             const k = ri(items.length), f = 0.15 + rnd() * 0.7, s = Math.PI * 2 / items.length, T = Math.PI * 2;
             const delta = ((-(k + f) * s - ang) % T + T) % T, from = ang, to = ang + (5 + ri(3)) * T + delta, dur = 4200 + ri(1200), snap = items.slice();
             let t0 = null, lastIdx = idxAt(ang);
@@ -262,7 +263,7 @@
         function done(win, k) {
             ang = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
             spinning = false; $('wheel-wrap').classList.remove('busy');
-            $('result').className = 'wres on'; $('result').innerHTML = '<small>결과</small><b>' + esc(win) + '</b>';
+            $('result').className = 'wres on'; $('result').innerHTML = '<small>' + tx('결과', 'Result') + '</small><b>' + esc(win) + '</b>';
             if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { }
             if ($('remove').checked && items.length > 2) { items.splice(k, 1); draw(); }
             renderChips();
@@ -271,7 +272,7 @@
         document.querySelectorAll('.presets button').forEach(b => b.onclick = () => {
             if (spinning) return; setItems(PRESETS[b.dataset.p]);
             document.querySelectorAll('.presets button').forEach(x => x.classList.toggle('on', x === b));
-            $('result').className = 'wres'; $('result').innerHTML = '<span>가운데 "돌리기"를 눌러 보세요</span>';
+            $('result').className = 'wres'; $('result').innerHTML = '<span>' + tx('가운데 "돌리기"를 눌러 보세요', 'Tap SPIN in the middle') + '</span>';
         });
         $('chips').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b || spinning) return; items.splice(+b.dataset.i, 1); setItems(items); document.querySelectorAll('.presets button').forEach(x => x.classList.remove('on')); };
         $('addf').onsubmit = e => { e.preventDefault(); const v = $('addi').value.trim(); if (!v || items.length >= MAXI || spinning) return; items.push(v); $('addi').value = ''; setItems(items); document.querySelectorAll('.presets button').forEach(x => x.classList.remove('on')); };
