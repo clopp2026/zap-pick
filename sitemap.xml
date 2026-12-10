@@ -15,6 +15,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://pick.zappying.com/en/roulette/"/>
   </url>
   <url>
+    <loc>https://pick.zappying.com/stopwatch/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://pick.zappying.com/stopwatch/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pick.zappying.com/en/stopwatch/"/>
+  </url>
+  <url>
     <loc>https://pick.zappying.com/en/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
@@ -27,5 +34,12 @@
     <changefreq>monthly</changefreq>
     <xhtml:link rel="alternate" hreflang="ko" href="https://pick.zappying.com/roulette/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://pick.zappying.com/en/roulette/"/>
+  </url>
+  <url>
+    <loc>https://pick.zappying.com/en/stopwatch/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://pick.zappying.com/stopwatch/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pick.zappying.com/en/stopwatch/"/>
   </url>
 </urlset>

@@ -287,8 +287,77 @@
         window.ZAP_ROULETTE = { idxAt, get items() { return items; }, get ang() { return ang; } };
     }
 
+
+    /* =========================================================
+       스톱워치 곱하기 (두 번 멈춰서 끝자리 곱하기)
+       ========================================================= */
+    function stopwatchTool() {
+        let n = 2, names = [], order = [], cur = 0, digits = [], scores = {}, run = false, t0 = 0, raf = 0, phase = 'idle', round = 1;
+        const nameOf = i => (names[i] || '').trim() || tx('참가자', 'Player ') + (i + 1);
+        const fmt = ms => { const c = Math.floor(ms / 10), s = Math.floor(c / 100), cc = c % 100; return (s < 10 ? '0' : '') + s + '.' + (cc < 10 ? '0' : '') + cc; };
+        function drawNames() {
+            $('sw-names').innerHTML = Array.from({ length: n }, (_, i) => '<input class="lin" type="text" maxlength="10" data-i="' + i + '" value="' + esc(names[i] || '') + '" placeholder="' + tx('참가자', 'Player ') + (i + 1) + '" aria-label="' + tx('참가자 ', 'Player ') + (i + 1) + '">').join('');
+            $('sw-names').style.gridTemplateColumns = 'repeat(' + Math.min(n, 4) + ',minmax(0,1fr))';
+            $('cnt').textContent = n; $('minus').disabled = n <= 2 || phase !== 'idle'; $('plus').disabled = n >= 8 || phase !== 'idle';
+        }
+        function slots() {
+            const d = digits.concat(['?', '?']).slice(0, 2);
+            const sc = digits.length === 2 ? digits[0] * digits[1] : '?';
+            $('sw-d').innerHTML = '<b class="' + (digits.length > 0 ? 'on' : '') + '">' + d[0] + '</b><i>×</i><b class="' + (digits.length > 1 ? 'on' : '') + '">' + d[1] + '</b><i>=</i><b class="sc' + (digits.length === 2 ? ' on' : '') + '">' + sc + '</b>';
+        }
+        function who() {
+            const p = order[cur];
+            $('sw-who').innerHTML = (round > 1 ? '<em>' + tx('동점 재대결', 'Tiebreak') + '</em> ' : '') + '<b>' + esc(nameOf(p)) + '</b> ' + tx('차례', '’s turn') + ' · ' + (digits.length + 1 > 2 ? 2 : digits.length + 1) + tx('번째', '/2');
+        }
+        function tick() { $('sw-t').textContent = fmt(performance.now() - t0); raf = requestAnimationFrame(tick); }
+        function setBtn(txt, icon) { $('sw-go').innerHTML = '<i class="fa-solid ' + icon + '"></i> ' + txt; }
+        function begin(list) {
+            order = list; cur = 0; digits = []; phase = 'ready';
+            list.forEach(i => { delete scores[i]; });
+            $('sw-names').querySelectorAll('input').forEach(x => x.disabled = true); drawNames();
+            $('sw-t').textContent = '00.00'; slots(); who(); setBtn(tx('시작', 'Start'), 'fa-play');
+            $('res-list').innerHTML = '';
+        }
+        function finish() {
+            const all = Object.keys(scores).map(Number).sort((a, b) => scores[b].s - scores[a].s);
+            const top = scores[all[0]].s, tied = all.filter(i => scores[i].s === top);
+            $('res-list').innerHTML = all.map((i, k) => '<div class="rl' + (scores[i].s === top && tied.length === 1 ? ' hit' : '') + '"><i>' + (k + 1) + '</i><b>' + esc(nameOf(i)) + '</b><span>' + scores[i].a + ' × ' + scores[i].b + ' = ' + scores[i].s + '</span></div>').join('');
+            if (tied.length > 1) {
+                phase = 'tie'; $('sw-who').innerHTML = '<b>' + tied.map(i => esc(nameOf(i))).join(', ') + '</b> ' + tx('동점! 한 판 더', 'tied! One more round');
+                setBtn(tx('동점자 재대결', 'Tiebreak round'), 'fa-bolt'); $('sw-go').onclick2 = tied;
+            } else {
+                phase = 'done'; $('sw-who').innerHTML = '<b>' + esc(nameOf(all[0])) + '</b> ' + tx('승리!', 'wins!');
+                setBtn(tx('다시 하기', 'Play again'), 'fa-rotate-right');
+            }
+        }
+        $('sw-go').onclick = () => {
+            if (phase === 'idle' || phase === 'done') { round = 1; scores = {}; begin(Array.from({ length: n }, (_, i) => i)); return; }
+            if (phase === 'tie') { round++; begin($('sw-go').onclick2); return; }
+            if (phase === 'ready') { t0 = performance.now(); run = true; phase = 'run'; $('sw-box').classList.add('run'); setBtn(tx('멈춤', 'Stop'), 'fa-hand'); tick(); return; }
+            if (phase === 'run') {
+                const ms = performance.now() - t0; cancelAnimationFrame(raf); run = false; $('sw-box').classList.remove('run');
+                const txt = fmt(ms); $('sw-t').innerHTML = esc(txt.slice(0, -1)) + '<u>' + txt.slice(-1) + '</u>';
+                digits.push(+txt.slice(-1)); slots();
+                if (digits.length < 2) { phase = 'ready'; who(); setBtn(tx('한 번 더 시작', 'Start again'), 'fa-play'); return; }
+                const p = order[cur]; scores[p] = { a: digits[0], b: digits[1], s: digits[0] * digits[1] };
+                if (cur + 1 < order.length) { phase = 'next'; $('sw-who').innerHTML = '<b>' + esc(nameOf(p)) + '</b> ' + digits[0] + ' × ' + digits[1] + ' = <b>' + scores[p].s + '</b>' + tx('점', ' pts'); setBtn(tx('다음 사람', 'Next player') + ': ' + esc(nameOf(order[cur + 1])), 'fa-forward'); }
+                else finish();
+                return;
+            }
+            if (phase === 'next') { cur++; digits = []; phase = 'ready'; $('sw-t').textContent = '00.00'; slots(); who(); setBtn(tx('시작', 'Start'), 'fa-play'); }
+        };
+        $('sw-reset').onclick = () => { cancelAnimationFrame(raf); phase = 'idle'; round = 1; scores = {}; digits = []; $('sw-box').classList.remove('run'); $('sw-t').textContent = '00.00'; $('res-list').innerHTML = ''; slots(); drawNames(); $('sw-who').textContent = tx('이름을 넣고 시작하세요', 'Enter names and start'); setBtn(tx('게임 시작', 'Start game'), 'fa-play'); };
+        $('minus').onclick = () => { if (n > 2) { n--; drawNames(); } };
+        $('plus').onclick = () => { if (n < 8) { n++; drawNames(); } };
+        $('sw-names').oninput = e => { const i = +e.target.dataset.i; names[i] = e.target.value; };
+        document.addEventListener('keydown', e => { if (e.code === 'Space' && phase !== 'idle' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('sw-go').click(); } });
+        drawNames(); slots();
+        window.ZAP_SW = { get phase() { return phase; }, get scores() { return scores; } };
+    }
+
     if (tool === 'ladder') ladderTool();
     if (tool === 'roulette') rouletteTool();
+    if (tool === 'stopwatch') stopwatchTool();
 })();
 
 function applyThemeIcon() { const i = document.getElementById('theme-icon'); if (i) i.className = document.documentElement.classList.contains('light') ? 'fa-solid fa-moon' : 'fa-solid fa-sun'; }
